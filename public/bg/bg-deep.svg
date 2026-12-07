@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#143f6b"/>
+      <stop offset="0.45" stop-color="#0a2444"/>
+      <stop offset="1" stop-color="#04101f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.16" r="0.62">
+      <stop offset="0" stop-color="#6fb8ff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#6fb8ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="whale" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4d7c"/>
+      <stop offset="1" stop-color="#0c2a4a"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1080" height="1920" fill="url(#sea)"/>
+  <ellipse cx="540" cy="300" rx="640" ry="430" fill="url(#glow)"/>
+
+  <g fill="#8be0ff" opacity="0.055">
+    <path d="M300 0 L230 980 L470 980 L430 0 Z"/>
+    <path d="M640 0 L600 860 L820 860 L760 0 Z"/>
+    <path d="M860 0 L840 620 L1010 620 L960 0 Z"/>
+  </g>
+
+  <g fill="#bfe9ff">
+    <circle cx="180" cy="420" r="10" opacity="0.22"/>
+    <circle cx="240" cy="620" r="6" opacity="0.16"/>
+    <circle cx="880" cy="360" r="14" opacity="0.18"/>
+    <circle cx="930" cy="560" r="8" opacity="0.2"/>
+    <circle cx="760" cy="900" r="5" opacity="0.16"/>
+    <circle cx="330" cy="820" r="7" opacity="0.14"/>
+    <circle cx="520" cy="240" r="4" opacity="0.25"/>
+  </g>
+
+  <path d="M0 1740 Q 270 1650 540 1720 T 1080 1680 L1080 1920 L0 1920 Z" fill="#061a30"/>
+  <path d="M0 1800 Q 320 1740 640 1800 T 1080 1770 L1080 1920 L0 1920 Z" fill="#04121f"/>
+
+  <g opacity="0.55">
+    <path d="M470 1640c70-90 230-120 370-70 70 25 120 70 130 110-40 45-110 70-190 70-140 0-270-40-310-110z" fill="url(#whale)"/>
+    <path d="M930 1640c50-40 100-40 130-10-25 40-65 65-115 70z" fill="url(#whale)"/>
+    <path d="M500 1610c-30-55-20-100 18-125 30 38 34 82 12 122z" fill="#1d4d7c" opacity="0.8"/>
+    <circle cx="620" cy="1670" r="12" fill="#0a2444"/>
+    <path d="M560 1720c45 30 105 40 160 22" stroke="#0a2444" stroke-width="9" fill="none" stroke-linecap="round"/>
+  </g>
+
+  <g stroke="#1b4a72" stroke-width="12" fill="none" opacity="0.65" stroke-linecap="round">
+    <path d="M120 1920c-10-120 40-200 20-300"/>
+    <path d="M200 1920c10-90 -30-160 -10-240"/>
+    <path d="M960 1920c-20-140 30-230 10-330"/>
+    <path d="M1020 1920c10-100 -20-180 0-260"/>
+  </g>
+  <g fill="#1b4a72" opacity="0.55">
+    <circle cx="120" cy="1600" r="26"/>
+    <circle cx="200" cy="1640" r="18"/>
+    <circle cx="960" cy="1570" r="22"/>
+    <circle cx="1020" cy="1620" r="16"/>
+  </g>
+</svg>

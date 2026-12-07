@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="0.35" cy="0.25" r="0.9">
+      <stop offset="0" stop-color="#2f6fe0"/>
+      <stop offset="1" stop-color="#0b2038"/>
+    </radialGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ad8ff"/>
+      <stop offset="1" stop-color="#4a9be8"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="128" cy="128" r="128" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="118" fill="none" stroke="#8be0ff" stroke-width="2" opacity="0.28"/>
+
+  <!-- 鲸鱼耳鳍 -->
+  <path d="M52 118c-16-6-28-18-30-32 16-6 32-2 42 10z" fill="#7fd4ff" opacity="0.9"/>
+  <path d="M204 118c16-6 28-18 30-32-16-6-32-2-42 10z" fill="#7fd4ff" opacity="0.9"/>
+
+  <!-- 头发 -->
+  <path d="M128 40c-42 0-70 30-70 70v26c0 10 4 18 10 24 6-40 22-58 60-58s54 18 60 58c6-6 10-14 10-24V110c0-40-28-70-70-70z" fill="url(#hair)"/>
+  <path d="M58 112c-6 34 4 62 22 76-4-30 0-52 10-66z" fill="url(#hair)"/>
+  <path d="M198 112c6 34-4 62-22 76 4-30 0-52-10-66z" fill="url(#hair)"/>
+
+  <!-- 脸 -->
+  <ellipse cx="128" cy="132" rx="46" ry="48" fill="#ffe8d8"/>
+
+  <!-- 女仆头饰 -->
+  <path d="M86 84c8-14 28-22 42-22s34 8 42 22c-10 8-26 12-42 12s-32-4-42-12z" fill="#ffffff"/>
+  <path d="M96 80c6-8 18-14 32-14s26 6 32 14" stroke="#dcecff" stroke-width="4" fill="none"/>
+  <path d="M150 66c8-8 18-8 22 0 4 6 2 12-4 14-8 2-16-4-18-14z" fill="#5aa9ff"/>
+  <circle cx="160" cy="72" r="4" fill="#bfe9ff"/>
+
+  <!-- 眼睛 -->
+  <ellipse cx="108" cy="130" rx="9" ry="11" fill="#1c3f74"/>
+  <ellipse cx="148" cy="130" rx="9" ry="11" fill="#1c3f74"/>
+  <circle cx="111" cy="126" r="3.4" fill="#ffffff"/>
+  <circle cx="151" cy="126" r="3.4" fill="#ffffff"/>
+  <circle cx="105" cy="136" r="2" fill="#7fd4ff" opacity="0.8"/>
+  <circle cx="145" cy="136" r="2" fill="#7fd4ff" opacity="0.8"/>
+
+  <!-- 腮红 -->
+  <ellipse cx="96" cy="148" rx="10" ry="6" fill="#ffb3c7" opacity="0.7"/>
+  <ellipse cx="160" cy="148" rx="10" ry="6" fill="#ffb3c7" opacity="0.7"/>
+
+  <!-- 嘴 -->
+  <path d="M120 154c5 6 11 6 16 0" stroke="#1c3f74" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+
+  <!-- 围裙领口 -->
+  <path d="M84 196c10-16 26-24 44-24s34 8 44 24c-26 10-62 10-88 0z" fill="#ffffff" opacity="0.95"/>
+  <path d="M112 178l16 12 16-12" stroke="#bfe9ff" stroke-width="3" fill="none"/>
+</svg>

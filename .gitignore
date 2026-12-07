@@ -1,0 +1,14 @@
+node_modules/
+dist/
+android/
+release/
+shots/
+tools/jdk/
+tools/gradle/
+tools/*.zip
+public/seed/seed.json
+*.keystore
+*.apk
+.env
+.DS_Store
+*.log

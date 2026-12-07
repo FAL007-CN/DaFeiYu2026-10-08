@@ -1,0 +1,34 @@
+{
+  "name": "jingjing-house",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "鲸鲸的小屋 - 一个开源的鲸鱼娘 AI 聊天小屋，接任意 OpenAI 兼容接口，有记忆、日记、定时问候和无聊雷达",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:only": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "vue-tsc --noEmit",
+    "seed": "node tools/make-seed.mjs",
+    "stickers": "node tools/make-stickers.mjs",
+    "android:add": "npx cap add android",
+    "android:sync": "vite build && npx cap copy android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/local-notifications": "^6.1.3",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vue-tsc": "^2.2.0"
+  }
+}

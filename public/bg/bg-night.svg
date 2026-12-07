@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d1738"/>
+      <stop offset="0.5" stop-color="#2a1f4a"/>
+      <stop offset="1" stop-color="#0b0a1a"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe9b8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe9b8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="w2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a2f63"/>
+      <stop offset="1" stop-color="#1a1636"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1080" height="1920" fill="url(#night)"/>
+  <circle cx="780" cy="360" r="260" fill="url(#moonGlow)"/>
+  <circle cx="780" cy="360" r="92" fill="#ffeec2"/>
+  <circle cx="806" cy="338" r="92" fill="#241a44" opacity="0.55"/>
+
+  <g fill="#ffffff">
+    <circle cx="160" cy="220" r="3" opacity="0.8"/>
+    <circle cx="320" cy="140" r="2" opacity="0.6"/>
+    <circle cx="500" cy="300" r="3.5" opacity="0.75"/>
+    <circle cx="620" cy="180" r="2" opacity="0.5"/>
+    <circle cx="900" cy="600" r="2.5" opacity="0.6"/>
+    <circle cx="240" cy="520" r="2" opacity="0.55"/>
+    <circle cx="420" cy="660" r="3" opacity="0.5"/>
+    <circle cx="980" cy="260" r="3" opacity="0.7"/>
+    <circle cx="120" cy="760" r="2" opacity="0.45"/>
+    <circle cx="700" cy="740" r="2.5" opacity="0.5"/>
+    <circle cx="540" cy="60" r="2" opacity="0.6"/>
+    <circle cx="860" cy="120" r="2" opacity="0.5"/>
+  </g>
+
+  <g fill="#8f7fd0" opacity="0.16">
+    <ellipse cx="260" cy="1180" rx="360" ry="80"/>
+    <ellipse cx="820" cy="1320" rx="320" ry="70"/>
+    <ellipse cx="460" cy="1460" rx="420" ry="90"/>
+  </g>
+
+  <path d="M0 1660 Q 270 1590 540 1650 T 1080 1610 L1080 1920 L0 1920 Z" fill="#0a0918"/>
+  <g opacity="0.7">
+    <path d="M300 1620c80-100 260-130 420-76 78 27 130 76 140 120-45 48-120 76-205 76-158 0-305-44-355-120z" fill="url(#w2)"/>
+    <path d="M800 1640c55-44 110-44 145-10-28 44-72 70-128 76z" fill="url(#w2)"/>
+    <circle cx="470" cy="1648" r="13" fill="#0a0918"/>
+    <path d="M400 1700c50 34 118 44 180 24" stroke="#0a0918" stroke-width="9" fill="none" stroke-linecap="round"/>
+  </g>
+
+  <g fill="#b9a7ff" opacity="0.5">
+    <circle cx="180" cy="1120" r="5"/>
+    <circle cx="230" cy="1040" r="3"/>
+    <circle cx="920" cy="980" r="4"/>
+    <circle cx="880" cy="1160" r="3"/>
+  </g>
+</svg>
