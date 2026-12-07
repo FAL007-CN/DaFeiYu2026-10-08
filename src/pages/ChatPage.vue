@@ -76,6 +76,16 @@ function scrollToBottom(force = false) {
 
 watch([() => turns.value.length, sending, streamingText], () => scrollToBottom())
 
+function clearInput() {
+  text.value = ''
+  if (inputRef.value) inputRef.value.value = ''
+  autoGrow()
+}
+
+function onCompositionEnd(e: CompositionEvent) {
+  text.value = (e.target as HTMLTextAreaElement).value
+}
+
 function autoGrow() {
   const el = inputRef.value
   if (!el) return
@@ -89,14 +99,14 @@ function showToast(msg: string) {
 }
 
 async function handleSend() {
-  const raw = text.value.trim()
+  const raw = (String(inputRef.value?.value ?? '') || text.value).trim()
   if (sending.value) return
   if (!raw && !attachedImage.value) return
 
 
   // 本地小命令，不花 token
   if (!attachedImage.value && /^(写日记|\/日记)$/.test(raw)) {
-    text.value = ''
+    clearInput()
     sending.value = true
     try {
       await generateDiary({ manual: true, source: 'manual' })
@@ -110,13 +120,13 @@ async function handleSend() {
   }
 
   if (!attachedImage.value && /^(记忆|\/记忆|你记得什么)$/.test(raw)) {
-    text.value = ''
+    clearInput()
     addTurn({ role: 'assistant', content: memoryReply(), kind: 'system', ts: Date.now() })
     return
   }
 
   if (!attachedImage.value && /^(余额|\/余额)$/.test(raw)) {
-    text.value = ''
+    clearInput()
     sending.value = true
     try {
       const b = await fetchBalance()
@@ -135,7 +145,7 @@ async function handleSend() {
   }
 
   if (!attachedImage.value && /^(主动|主动找我|来找我)$/.test(raw)) {
-    text.value = ''
+    clearInput()
     sending.value = true
     try {
       await forceRadar(1)
@@ -146,7 +156,7 @@ async function handleSend() {
   }
 
   if (!attachedImage.value && /^(清空记忆|忘记前面)$/.test(raw)) {
-    text.value = ''
+    clearInput()
     clearMemory()
     resetRadar()
     addTurn({ role: 'assistant', content: '记忆的小本本撕掉啦，我们重新开始。', kind: 'system', ts: Date.now() })
@@ -160,7 +170,7 @@ async function handleSend() {
   }
 
   const image = attachedImage.value
-  text.value = ''
+  clearInput()
   attachedImage.value = ''
   noteUser()
   addTurn({ role: 'user', content: raw || '（发来了一张图片）', image: image || undefined, kind: 'normal', ts: Date.now() })
@@ -237,6 +247,7 @@ async function pickImage(e: Event) {
 
 function quick(cmd: string) {
   text.value = cmd
+  if (inputRef.value) inputRef.value.value = cmd
   handleSend()
 }
 
@@ -383,10 +394,10 @@ onUnmounted(() => {
           class="chat-input"
           rows="1"
           :placeholder="`跟${db.persona.name}说点什么…`"
-          @input="autoGrow"
+          @input="autoGrow" @compositionend="onCompositionEnd"
           @keydown="onKeydown"
         ></textarea>
-        <button class="send-btn" :disabled="sending || (!text.trim() && !attachedImage)" @click="handleSend">
+        <button class="send-btn" :disabled="sending" @pointerdown.prevent="handleSend">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 12 20 4l-5.5 16-3.2-6.6L4 12Z" />
           </svg>

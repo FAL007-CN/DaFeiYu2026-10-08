@@ -244,7 +244,7 @@ export async function chat(opts: ChatOptions): Promise<ChatResult> {
   if (wantStream) body.stream = true
 
   const url = endpoint('/chat/completions')
-  const timeoutMs = 120000
+  const timeoutMs = 60000
 
   if (isNative()) {
     const data = await nativePost(url, body, timeoutMs)
