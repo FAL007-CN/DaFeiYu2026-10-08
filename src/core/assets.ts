@@ -11,7 +11,7 @@ export const BACKGROUNDS: BuiltinAsset[] = [
 ]
 
 export const AVATARS: BuiltinAsset[] = [
-  { key: 'whale-default', name: '鲸鲸', file: 'whale/avatar.svg' },
+  { key: 'whale-default', name: '鲸鲸', file: 'whale/avatar.png' },
   { key: 'user-default', name: '默认头像', file: 'whale/user.svg' },
 ]
 
