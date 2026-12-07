@@ -71,11 +71,16 @@ export async function initStore(): Promise<{ seeded: boolean }> {
     db,
     () => {
       window.clearTimeout(saveTimer)
-      saveTimer = window.setTimeout(saveNow, 400)
+      saveTimer = window.setTimeout(saveNow, 150)
     },
     { deep: true },
   )
   saveNow()
+  window.addEventListener('pagehide', saveNow)
+  window.addEventListener('beforeunload', saveNow)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveNow()
+  })
   return { seeded }
 }
 

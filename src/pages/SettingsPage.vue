@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { db, clearAllData, exportBackup, importSeed, restoreBackup, saveNow } from '../core/store'
+import { db, clearAllData, exportBackup, importSeed, restoreBackup, saveNow, getSaveError } from '../core/store'
 import { chat, listModels, fetchBalance, isNative, normalizeKey } from '../core/llm'
 import { DEFAULT_SYSTEM_PROMPT } from '../core/defaults'
 import { greetNow } from '../core/greet'
@@ -16,6 +16,8 @@ const tab = ref<'api' | 'persona' | 'look' | 'time' | 'radar' | 'data'>('api')
 const toast = ref('')
 const busy = ref('')
 const keyVisible = ref(false)
+const savedAt = ref(0)
+const saveError = ref('')
 const modelList = ref<string[]>([])
 const balance = ref('')
 const backupRef = ref<HTMLInputElement | null>(null)
@@ -179,6 +181,42 @@ function saveTip() {
   saveNow()
   showToast('存好了')
 }
+
+/** 输入即存：不等防抖，避免填完马上杀进程丢数据 */
+function onKeyInput() {
+  saveNow()
+  savedAt.value = Date.now()
+  saveError.value = getSaveError()
+}
+
+/** 安卓 WebView 有时禁掉密码框的粘贴，这里优先走原生剪贴板，再退回浏览器 API */
+async function pasteKey() {
+  try {
+    let t = ''
+    const cap = (window as any).Capacitor
+    const plugin = cap && cap.Plugins && cap.Plugins.Clipboard
+    if (plugin && typeof plugin.read === 'function') {
+      const res = await plugin.read()
+      t = String(res && res.value ? res.value : '')
+    } else if (navigator.clipboard && navigator.clipboard.readText) {
+      t = await navigator.clipboard.readText()
+    } else {
+      throw new Error('no clipboard')
+    }
+    if (!t || !t.trim()) {
+      showToast('剪贴板是空的，先复制 Key')
+      return
+    }
+    db.api.apiKey = normalizeKey(t)
+    saveNow()
+    savedAt.value = Date.now()
+    saveError.value = getSaveError()
+    keyVisible.value = true
+    showToast('粘贴好了，已存到本地')
+  } catch {
+    showToast('读不到剪贴板，点输入框后长按选「粘贴」')
+  }
+}
 </script>
 
 <template>
@@ -226,15 +264,24 @@ function saveTip() {
             <input
               v-model="db.api.apiKey"
               class="input"
-              :type="keyVisible ? 'text' : 'password'"
+              :class="{ masked: !keyVisible }"
+              type="text"
               placeholder="sk-..."
               autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
               spellcheck="false"
+              @input="onKeyInput"
             />
             <button class="btn sm ghost" @click="keyVisible = !keyVisible">{{ keyVisible ? '藏' : '看' }}</button>
           </div>
+          <div class="row" style="gap: 8px; margin-top: 8px; flex-wrap: wrap">
+            <button class="btn sm" @click="pasteKey">从剪贴板粘贴</button>
+            <span v-if="savedAt" class="chip mint">已存到本地</span>
+          </div>
           <span class="faint" v-if="keyMask">已保存：{{ keyMask }}（点「看」核对一下前后有没有多打空格）</span>
           <span class="faint" v-else>还没填。Key 只存在这台设备本地，不会发到别处。</span>
+          <span class="faint" v-if="saveError" style="color: #ffb0b8">本地存储写入失败：{{ saveError }}</span>
         </div>
 
         <div class="field" style="margin-top: 14px">
@@ -637,6 +684,10 @@ function saveTip() {
 
 .key-row .input {
   flex: 1;
+}
+
+.masked {
+  -webkit-text-security: disc;
 }
 
 .range {
