@@ -58,8 +58,8 @@ const imageSrc = computed(() => (props.turn.image ? props.turn.image : ''))
 .msg {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  margin: 14px 0;
+  gap: 8px;
+  margin: 10px 0;
   animation: pop 0.22s ease;
 }
 
@@ -76,10 +76,10 @@ const imageSrc = computed(() => (props.turn.image ? props.turn.image : ''))
 }
 
 .wrap {
-  max-width: 76%;
+  max-width: 80%;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .msg.user .wrap {
@@ -88,8 +88,8 @@ const imageSrc = computed(() => (props.turn.image ? props.turn.image : ''))
 
 .bubble {
   position: relative;
-  padding: 10px 13px;
-  border-radius: 16px;
+  padding: 9px 12px;
+  border-radius: 15px;
   font-size: 15px;
   line-height: 1.62;
   word-break: break-word;

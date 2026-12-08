@@ -24,7 +24,9 @@ watchEffect(() => {
     <main class="app-shell" :class="{ 'with-tab': !hideTab }">
       <router-view v-slot="{ Component }">
         <transition name="page" mode="out-in">
-          <component :is="Component" />
+          <keep-alive>
+            <component :is="Component" />
+          </keep-alive>
         </transition>
       </router-view>
     </main>

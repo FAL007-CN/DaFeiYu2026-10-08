@@ -34,13 +34,24 @@ export function recentTurns(n = 20): ChatTurn[] {
   return db.memory.turns.slice(-n)
 }
 
-/** 组装本次请求的 messages：人设 + 长期记忆 + 最近原文 + 当前这句 */
-export function buildChatMessages(text: string, image?: string): ChatMsg[] {
+/**
+ * 组装本次请求的 messages：人设 + 长期记忆 + 最近原文 + 当前这句。
+ * excludeTail：如果历史里最后一条就是本次这句话（先 addTurn 后组装的旧顺序），
+ * 把它剔掉，避免同一句话连着发两遍、让模型以为用户重复发送了。
+ */
+export function buildChatMessages(text: string, image?: string, options?: { excludeTail?: boolean }): ChatMsg[] {
   const system = buildSystemPrompt({
     statusText: statusNote(),
     sticker: true,
   })
-  const history: ChatMsg[] = recentTurns(20)
+  const raw = recentTurns(20)
+  if (options?.excludeTail && !image) {
+    const tail = raw[raw.length - 1]
+    if (tail && tail.role === 'user' && String(tail.content || '').trim() === String(text || '').trim()) {
+      raw.pop()
+    }
+  }
+  const history: ChatMsg[] = raw
     .filter((t) => t.content || t.image)
     .map((t) => ({ role: t.role, content: t.content || '（图片）' }))
 

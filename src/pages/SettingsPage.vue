@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { db, clearAllData, exportBackup, importSeed, restoreBackup, saveNow, getSaveError } from '../core/store'
+import { db, clearAllData, exportBackup, importSeed, restoreBackup, saveNow, getSaveError, applySeed } from '../core/store'
 import { chat, listModels, fetchBalance, isNative, normalizeKey } from '../core/llm'
 import { DEFAULT_SYSTEM_PROMPT } from '../core/defaults'
 import { greetNow } from '../core/greet'
@@ -21,6 +21,7 @@ const saveError = ref('')
 const modelList = ref<string[]>([])
 const balance = ref('')
 const backupRef = ref<HTMLInputElement | null>(null)
+const seedRef = ref<HTMLInputElement | null>(null)
 const testResult = ref<{ ok: boolean; text: string } | null>(null)
 
 const keyMask = computed(() => {
@@ -159,6 +160,20 @@ async function doRestore(e: Event) {
   try {
     const ok = restoreBackup(await f.text())
     showToast(ok ? '恢复好了' : '这个文件不对')
+  } catch {
+    showToast('读不了这个文件')
+  }
+}
+
+async function importSeedFile(e: Event) {
+  const input = e.target as HTMLInputElement
+  const f = input.files && input.files[0]
+  input.value = ''
+  if (!f) return
+  try {
+    const seed = JSON.parse(await f.text())
+    const ok = applySeed(seed)
+    showToast(ok ? '人设和记忆导入好了' : '这个文件不对')
   } catch {
     showToast('读不了这个文件')
   }
@@ -590,6 +605,14 @@ async function pasteKey() {
             <div class="hint">人设、长期记忆、最近 30 轮对话、旧日记</div>
           </div>
           <button class="btn sm" @click="reimportSeed">导入</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="label">从文件导入人设 / 记忆</div>
+            <div class="hint">选一个 seed.json（邮件附件那种），覆盖当前人设和记忆</div>
+          </div>
+          <button class="btn sm" @click="seedRef?.click()">选文件</button>
+          <input ref="seedRef" type="file" accept=".json,application/json" hidden @change="importSeedFile" />
         </div>
       </div>
 

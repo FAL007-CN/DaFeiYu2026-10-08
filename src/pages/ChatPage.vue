@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { db } from '../core/store'
+import { db, clearDraft, flushDraft, loadDraft, saveDraft } from '../core/store'
 import { chat, normalizeKey } from '../core/llm'
 import { buildChatMessages, addTurn, maybeSummarize, memoryReply, clearMemory } from '../core/memory'
 import { cleanReply, splitMarkers } from '../core/persona'
@@ -79,6 +79,7 @@ watch([() => turns.value.length, sending, streamingText], () => scrollToBottom()
 function clearInput() {
   text.value = ''
   if (inputRef.value) inputRef.value.value = ''
+  clearDraft()
   autoGrow()
 }
 
@@ -90,7 +91,7 @@ function autoGrow() {
   const el = inputRef.value
   if (!el) return
   el.style.height = 'auto'
-  el.style.height = Math.min(120, el.scrollHeight) + 'px'
+  el.style.height = Math.min(108, el.scrollHeight) + 'px'
 }
 
 function showToast(msg: string) {
@@ -98,12 +99,22 @@ function showToast(msg: string) {
   window.setTimeout(() => (toast.value = ''), 2200)
 }
 
+/** 发送闸门：pointerdown / Enter / 快捷词三条路径都可能触发，只放行一条 */
+let sendGate = false
+
 async function handleSend() {
+  if (sendGate || sending.value) return
   const raw = (String(inputRef.value?.value ?? '') || text.value).trim()
-  if (sending.value) return
   if (!raw && !attachedImage.value) return
+  sendGate = true
+  try {
+    await runSend(raw)
+  } finally {
+    sendGate = false
+  }
+}
 
-
+async function runSend(raw: string) {
   // 本地小命令，不花 token
   if (!attachedImage.value && /^(写日记|\/日记)$/.test(raw)) {
     clearInput()
@@ -170,6 +181,9 @@ async function handleSend() {
   }
 
   const image = attachedImage.value
+  // 关键顺序：先按「当前历史」把请求体定下来，再把这句话写进记忆。
+  // 反过来写会让这句话同时出现在历史末尾和最后一条 user 里，模型就会以为你发了两遍。
+  const messages = buildChatMessages(raw, image || undefined, { excludeTail: true })
   clearInput()
   attachedImage.value = ''
   noteUser()
@@ -182,7 +196,7 @@ async function handleSend() {
 
   try {
     const res = await chat({
-      messages: buildChatMessages(raw, image || undefined),
+      messages,
       onDelta: (d) => {
         streamingText.value += d
         scrollToBottom()
@@ -268,12 +282,43 @@ function shouldShowDay(i: number) {
   return dayLabel(prev.ts) !== dayLabel(cur.ts)
 }
 
+/** 把当前输入框内容立刻写进草稿（页面隐藏、卸载、切后台时调用） */
+function flushNow() {
+  flushDraft({ text: String(inputRef.value?.value ?? '') || text.value, image: attachedImage.value })
+}
+
+function onVisibility() {
+  if (document.visibilityState === 'hidden') flushNow()
+}
+
+watch([text, attachedImage], () => saveDraft({ text: text.value, image: attachedImage.value }))
+
 onMounted(() => {
   timer = window.setInterval(() => (nowTick.value = Date.now()), 15000)
-  scrollToBottom(true)
+
+  // 恢复上次没发出去的草稿（切标签、刷新、被系统回收都不会丢）
+  const draft = loadDraft()
+  if (draft) {
+    text.value = draft.text
+    if (draft.image) attachedImage.value = draft.image
+    nextTick(() => {
+      if (inputRef.value) inputRef.value.value = draft.text
+      autoGrow()
+      scrollToBottom(true)
+    })
+  } else {
+    scrollToBottom(true)
+  }
+
+  window.addEventListener('pagehide', flushNow)
+  document.addEventListener('visibilitychange', onVisibility)
 })
+
 onUnmounted(() => {
   if (timer) window.clearInterval(timer)
+  window.removeEventListener('pagehide', flushNow)
+  document.removeEventListener('visibilitychange', onVisibility)
+  flushNow()
 })
 </script>
 
@@ -281,7 +326,7 @@ onUnmounted(() => {
   <div class="chat-page" :style="bgStyle">
     <header class="chat-head">
       <div class="head-main">
-        <WhaleAvatar :size="42" ring />
+        <WhaleAvatar :size="40" ring />
         <div class="head-info">
           <div class="name-line">
             {{ db.persona.name }}
@@ -364,7 +409,6 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="bottom-space"></div>
     </div>
 
     <footer class="composer">
@@ -439,7 +483,7 @@ onUnmounted(() => {
   position: relative;
   overflow: hidden;
   z-index: 3;
-  padding: 12px 14px 10px;
+  padding: 9px 14px 7px;
   background: linear-gradient(180deg, rgba(6, 20, 38, 0.98), rgba(6, 20, 38, 0.88));
   border-bottom: 1px solid rgba(160, 198, 255, 0.12);
 }
@@ -464,7 +508,7 @@ onUnmounted(() => {
 .head-main {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .head-info {
@@ -475,8 +519,8 @@ onUnmounted(() => {
 .name-line {
   display: flex;
   align-items: baseline;
-  gap: 7px;
-  font-size: 16px;
+  gap: 6px;
+  font-size: 15.5px;
   font-weight: 800;
   letter-spacing: 0.3px;
 }
@@ -491,10 +535,10 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 3px;
-  padding: 2px 9px 2px 7px;
+  margin-top: 2px;
+  padding: 1px 8px 1px 6px;
   border-radius: 99px;
-  font-size: 10.5px;
+  font-size: 10px;
   color: rgba(214, 236, 255, 0.82);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(160, 198, 255, 0.14);
@@ -505,9 +549,9 @@ onUnmounted(() => {
 }
 
 .icon-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   display: grid;
   place-items: center;
   color: rgba(222, 240, 255, 0.85);
@@ -516,8 +560,8 @@ onUnmounted(() => {
 }
 
 .icon-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 .status-panel {
@@ -552,8 +596,8 @@ onUnmounted(() => {
   position: absolute;
   left: 0;
   right: 0;
-  top: 56px;
-  height: 18px;
+  top: calc(var(--head-h) - 12px);
+  height: 16px;
   z-index: 12;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(6, 20, 38, 0.98), rgba(6, 20, 38, 0.9) 45%, rgba(6, 20, 38, 0));
@@ -565,7 +609,7 @@ onUnmounted(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px 14px 0;
+  padding: 4px 16px 10px;
   scrollbar-width: none;
 }
 
@@ -576,7 +620,7 @@ onUnmounted(() => {
 .day-sep {
   display: flex;
   justify-content: center;
-  margin: 14px 0 4px;
+  margin: 12px 0 2px;
 }
 
 .day-sep span {
@@ -706,22 +750,18 @@ onUnmounted(() => {
   line-height: 1.5;
 }
 
-.bottom-space {
-  height: 8px;
-}
-
 .composer {
   position: relative;
   z-index: 4;
-  padding: 6px 12px calc(var(--tab-h) + 10px + env(safe-area-inset-bottom));
+  padding: 4px 12px calc(var(--tab-h) + 6px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, rgba(5, 18, 34, 0), rgba(5, 18, 34, 0.86) 26%);
 }
 
 .quick-row {
   display: flex;
-  gap: 7px;
+  gap: 6px;
   overflow-x: auto;
-  padding: 6px 2px 9px;
+  padding: 3px 2px 6px;
   scrollbar-width: none;
 }
 
@@ -731,14 +771,23 @@ onUnmounted(() => {
 
 .quick-row .chip {
   flex: 0 0 auto;
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
+
+/* 矮屏（老机型、分屏）里把快捷词收起来，给聊天区多留一行半 */
+@media (max-height: 700px) {
+  .quick-row {
+    display: none;
+  }
 }
 
 .input-bar {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
-  padding: 7px;
-  border-radius: 20px;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 18px;
   background: rgba(9, 26, 46, 0.86);
   border: 1px solid rgba(160, 198, 255, 0.16);
   backdrop-filter: blur(18px);
@@ -746,9 +795,9 @@ onUnmounted(() => {
 
 .chat-input {
   flex: 1;
-  min-height: 36px;
-  max-height: 120px;
-  padding: 8px 4px;
+  min-height: 34px;
+  max-height: 108px;
+  padding: 7px 4px;
   border: none;
   outline: none;
   resize: none;
@@ -763,9 +812,9 @@ onUnmounted(() => {
 }
 
 .send-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   color: #fff;
@@ -780,8 +829,8 @@ onUnmounted(() => {
 }
 
 .send-btn svg {
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
 }
 
 .attach {
@@ -791,7 +840,7 @@ onUnmounted(() => {
 }
 
 .attach img {
-  height: 76px;
+  height: 72px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.18);
 }

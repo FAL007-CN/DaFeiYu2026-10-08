@@ -65,7 +65,8 @@ a {
   --shadow: 0 18px 50px rgba(2, 10, 22, 0.55);
   --radius: 22px;
   --radius-sm: 14px;
-  --tab-h: 74px;
+  --tab-h: 68px;
+  --head-h: 56px;
 
   --bubble-me: linear-gradient(135deg, #3b7dfb, #63b6ff);
   --bubble-her: rgba(255, 255, 255, 0.94);
@@ -488,7 +489,7 @@ a {
   width: 100%;
   max-width: 520px;
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
-  padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+  padding: 6px 14px calc(4px + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -511,8 +512,8 @@ a {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 6px 0;
+  gap: 2px;
+  padding: 4px 0;
   color: var(--ink-faint);
   font-size: 11px;
   font-weight: 600;
@@ -533,9 +534,9 @@ a {
 }
 
 .tab-icon {
-  width: 38px;
-  height: 30px;
-  border-radius: 11px;
+  width: 36px;
+  height: 28px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   transition: background 0.2s ease, box-shadow 0.2s ease;
