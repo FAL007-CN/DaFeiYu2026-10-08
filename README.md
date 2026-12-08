@@ -1,276 +1,420 @@
-# 鲸鲸的小屋：面向个人陪伴场景的跨平台大语言模型聊天系统
+<div align="center">
 
-<p align="right"><em>A Cross-platform LLM Chat System for Personal Companionship</em></p>
+# 鲸鲸的小屋
 
----
+**面向个人陪伴场景的纯客户端跨平台大语言模型聊天系统**
 
-## 摘要
+[![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org/)
+[![Vite](https://img.shields.io/badge/Vite-6.0-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
+[![Capacitor](https://img.shields.io/badge/Capacitor-6.2-119EFF?style=flat-square&logo=capacitor&logoColor=white)](https://capacitorjs.com/)
+[![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
-个人陪伴型对话系统通常依附于即时通讯平台运行，其可用性受制于第三方客户端协议与登录态维持机制。本文提出并实现「鲸鲸的小屋」——一个不依赖任何第三方客户端的独立聊天系统。系统以 OpenAI 兼容接口作为模型接入层，在客户端本地完成人格建模、分层记忆、定时问候与主动交互，并以 Vue 3 + Capacitor 为运行时同时覆盖浏览器与 Android 两端。系统采用 120 条原文上限、40 条触发压缩、900 字摘要上限的分层记忆策略，将长程依赖压缩至可控上下文预算；采用五状态机描述主动交互行为，并以时段、频次与静默规则约束其打扰边界。本文给出系统的架构、关键算法、复现步骤与设计取舍，代码以 MIT 协议开源。系统尚未开展系统性用户研究，本文的讨论限于设计层面的定性分析。
-
-**关键词**：大语言模型；个人陪伴；长期记忆；主动交互；跨平台应用；开源软件
-
----
-
-## 1 引言
-
-以大型语言模型（Large Language Model, LLM）为核心的对话系统，正在从"问答工具"转向"长期陪伴者"。后者对系统提出了三项区别于通用问答的需求：**人格一致性**（persona consistency）、**长程记忆**（long-term memory）与**主动性**（proactivity）。通用聊天 API 本身只提供无状态的消息补全，上述能力必须由客户端侧的系统设计补足。
-
-早期实践多将此类系统部署于即时通讯平台。以 QQ 为例，常见方案借助第三方协议客户端将平台消息转换为 OneBot 协议，再由业务脚本调用模型接口。该架构的优点是用户无需安装新应用，缺点是系统的可用性完全依赖非官方客户端的协议兼容性与账号登录态：协议一旦变更或账号被判定为风险设备，服务即中断，且恢复成本高、周期不可控。
-
-本文的工作是将此类系统重构为**平台独立的客户端应用**：保留人格、记忆、定时与主动交互等能力，去除对平台客户端与账号登录态的依赖。主要贡献如下：
-
-1. 提出一种纯客户端、无服务端的个人陪伴系统架构，模型接入与数据存储均在本地完成；
-2. 设计并实现分层记忆机制，以触发式摘要将长程对话压缩至固定预算；
-3. 以显式状态机刻画主动交互行为，并给出可配置的打扰约束；
-4. 以单一代码库同时产出浏览器版本与 Android 安装包，给出一键复现的构建流程。
+</div>
 
 ---
 
-## 2 相关工作
+## 📖 项目简介
 
-**人格化对话。** Zhang 等人提出 Persona Chat 数据集，将人格描述作为对话条件，奠定了"以文本画像约束生成风格"的基本范式[1]。本文沿用该思路，但将人格从静态画像扩展为"基础人格 + 动态记忆 + 时间上下文 + 实时状态"的拼接式系统提示。
+**鲸鲸的小屋**是一个面向个人陪伴场景的跨平台聊天应用。用户可以自定义角色人设、对话称谓和头像，接入任意兼容 OpenAI Chat Completions 接口的大语言模型，并在浏览器或 Android 设备上使用。
 
-**长期记忆。** MemGPT 将 LLM 的上下文视作可管理的内存层级，通过分页与摘要实现跨会话记忆[2]；Generative Agents 则以"记忆流—反思—检索"的结构支撑长期行为一致性[3]。受算力与部署条件限制，本文采用较轻量的方案：原文滑动窗口加定期摘要，不引入向量检索与外部存储。
+项目采用纯客户端架构：
 
-**主动交互。** 主动对话研究关注系统在无用户输入时发起交互的策略。本文不追求策略学习，而以工程化的状态机实现"无聊—试探—追问—退让"的行为序列，并显式约束打扰频次。
+- 模型请求由设备直接发送到用户配置的接口；
+- 聊天记录、长期记忆、日记和设置保存在设备本地；
+- 支持浏览器流式响应和 Android 原生 HTTP 请求；
+- 同一套 Vue 前端可构建为网页或 Android 安装包；
+- 支持从旧 QQ 机器人目录迁移人设、记忆与日记。
 
-**跨平台运行时。** Capacitor 将 Web 运行时嵌入原生容器并提供原生能力桥接[4]，使同一份前端代码可同时发布为网页与移动应用。本文以其作为跨平台层，模型请求在原生端经原生 HTTP 发出，从而规避浏览器的同源策略限制。
+应用不包含业务服务端，用户 API Key 及聊天数据不会上传到本项目自带服务器。
 
----
+## ✨ 功能特性
 
-## 3 系统设计
+| 模块 | 功能说明 |
+| :--- | :--- |
+| 💬 智能聊天 | 支持流式输出、推理过程展示、图片理解和中断取消 |
+| 🎭 可配置人格 | 可编辑角色名称、称呼、生日、自我称谓和系统提示词 |
+| 🧠 分层记忆 | 保留最近对话原文，并将旧记录压缩为长期记忆摘要 |
+| 📔 每日日记 | 根据当前对话自动生成或手动生成每日日记 |
+| 🕐 定时问候 | 支持早安、午安、晚安等多个定时问候时段 |
+| 🐋 无聊雷达 | 按空闲时间主动发起聊天、追问或发送贴纸 |
+| 🖼️ 图片聊天 | 支持选择图片并压缩后发送给视觉模型 |
+| 🔔 原生通知 | Android 端支持问候、日记和主动互动通知 |
+| 💾 数据迁移 | 支持导出备份、恢复备份、导入旧机器人 seed 数据 |
+| 📱 双平台运行 | 同时支持浏览器运行和 Capacitor Android 打包 |
 
-### 3.1 总体架构
+## 🧱 技术栈
 
-系统为纯客户端架构，不含业务服务端。模型请求由客户端直接发往用户配置的 OpenAI 兼容接口，全部会话数据存放于设备本地。
+| 层级 | 技术 |
+| :--- | :--- |
+| 前端框架 | Vue 3 |
+| 路由 | Vue Router，Hash History |
+| 开发构建 | Vite 6 |
+| 开发语言 | TypeScript、Vue SFC、JavaScript |
+| 移动画壳 | Capacitor 6 Android |
+| 本地通知 | `@capacitor/local-notifications` |
+| 原生 HTTP | Capacitor Http |
+| 数据持久化 | 浏览器 `localStorage` |
+| 模型协议 | OpenAI Chat Completions兼容接口 |
 
-```
-┌──────────────────────────────────────────────────────┐
-│                      表现层 (Vue 3)                   │
-│   聊天视图 │ 日记视图 │ 记忆视图 │ 设置视图 │ 资料视图   │
-├──────────────────────────────────────────────────────┤
-│                    会话编排层 (TypeScript)             │
-│  人格构建 │ 输出清洗 │ 记忆压缩 │ 定时调度 │ 状态机      │
-├──────────────────────────────────────────────────────┤
-│                      能力层                            │
-│  LLM 客户端 │ 本地通知 │ 图片压缩 │ 数据导入导出        │
-├──────────────────────────────────────────────────────┤
-│                    持久层 (localStorage)               │
-│  设置 │ 会话原文 │ 长期摘要 │ 日记 │ 状态快照           │
-└──────────────────────────────────────────────────────┘
-              │
-              ▼  HTTPS / 原生 HTTP
-      OpenAI 兼容接口（用户自备 Key）
-```
+项目中不依赖后端数据库、ORM 或远程会话存储服务。核心数据以 JSON 格式保存在设备本地。
 
-各层职责如下：表现层仅负责渲染与交互；编排层负责把"一次用户输入"转换为"一次模型请求 + 若干副作用"；能力层封装与平台相关的操作；持久层以单一 JSON 文档保存全部状态，写入经防抖与原子替换。
+## 📂 目录结构
 
-### 3.2 人格建模
-
-系统提示（system prompt）由五段拼接而成：
-
-| 段落 | 内容 | 作用 |
-| --- | --- | --- |
-| 基础人格 | 用户可编辑的角色设定 | 语气、价值观、自我认知 |
-| 长期记忆 | 摘要文本 | 跨会话事实一致性 |
-| 说话风格 | 短句、口语、禁用颜文字与括号动作 | 抑制"小说腔"与模板化 |
-| 称呼规则 | 唯一允许的称谓 | 防止称谓漂移 |
-| 实时上下文 | 当前时间、上下文用量 | 时间感知与自省 |
-
-称谓约束采用"软硬结合"：提示词中声明唯一合法称谓，同时在输出侧执行确定性替换，将历史记忆中残留的旧称谓统一改写。该设计针对的是生成模型对否定指令遵循不稳定的问题。
-
-### 3.3 分层记忆
-
-记忆分为两层：
-
-- **短期层**：最近 $N$ 条对话原文，上限 $N_{max}=120$；
-- **长期层**：一段不超过 $L_{max}=900$ 字的摘要。
-
-当原文条数超过触发阈值 $T=40$ 时，取最旧的 $N_{keep}=20$ 条之外的对话送入摘要器，与已有摘要合并生成新摘要。形式化地，设原文序列为 $U=(u_1,\dots,u_n)$，摘要算子为 $S$，则：
-
-$$U' = U[\,n-N_{keep}\,:\,n\,],\qquad M' = S(M,\; U[\,0\,:\,n-N_{keep}\,])$$
-
-其中 $M$ 为旧摘要，$M'$ 受长度约束 $|M'|\le L_{max}$。摘要提示要求保留人物、偏好、约定、情绪与未完成事项，丢弃寒暄与重复内容。
-
-该策略的代价是信息有损：被压缩的细节不可回溯。其收益是上下文预算恒定，长会话不会因窗口溢出而失败。
-
-### 3.4 主动交互（无聊雷达）
-
-主动行为以五状态机描述：
-
-```
-idle ──(静默 ≥ T_b)──▶ pinged ──(≥ T_f)──▶ pushed ──(≥ T_s)──▶ silent
-  ▲                       │                 │
-  └────── 用户发言 ────────┴─────────────────┘
-```
-
-各状态的语义与转移条件：
-
-| 状态 | 含义 | 转移条件 |
-| --- | --- | --- |
-| `idle` | 待机，等待用户 | 静默超过 $T_b + \mathcal{U}(0,T_j)$ 后转 `pinged` |
-| `pinged` | 已主动发出一条 | 再静默 $T_f$ 后转 `pushed`；用户发言则回 `idle` |
-| `pushed` | 已追问一条 | 再静默 $T_s$ 后发贴纸并转 `silent` |
-| `silent` | 静默，等待用户先开口 | 用户发言则回 `idle` |
-
-约束条件包括：仅在活跃时段 $[H_s,H_e)$ 内动作；每日主动条数不超过 $N_d$；应用离线超过 $R$ 小时后重置计时而非补发。默认参数为 $T_b=30$ min、$T_j=6$ min、$T_f=30$ min、$T_s=2$ min、$N_d=4$、$[9,23)$、$R=6$ h。加入随机抖动 $\mathcal{U}(0,T_j)$ 的目的是避免行为呈现闹钟式的机械规律。
-
-### 3.5 定时任务
-
-问候与日记由统一调度器驱动，检查周期 30 s。任务以"日期 + 时段"为幂等键，已发送则跳过；到达时间后若处于补发窗口内仍可补发，超出窗口则放弃。该设计使应用在休眠唤醒后不会集中补发历史任务。
-
----
-
-## 4 关键实现
-
-### 4.1 模型接入
-
-请求遵循 OpenAI Chat Completions 规范，仅依赖 `POST /chat/completions` 与 `GET /models` 两个端点，因而可对接任意兼容实现。浏览器端优先采用 SSE 流式解析，逐块追加正文与推理内容；原生端因 WebView 的同源策略限制，改由 Capacitor 的原生 HTTP 桥发出请求，以非流式响应配合前端打字机效果呈现。
-
-接入层包含两项健壮性处理：其一是 **Base URL 规范化**，当用户仅填写域名时自动补全 `/v1`，并去除重复的端点路径；其二是 **凭据清洗**，剥离粘贴带来的引号、`Bearer ` 前缀与空白字符。二者对应的是实际使用中最常见的两类配置错误。
-
-### 4.2 记忆压缩
-
-```
-function maybeSummarize(U, M):
-    if |U| <= 40: return (U, M)
-    older ← U[0 : |U| - 20]
-    M' ← LLM(summarize(M, older))        # 第一人称，≤900 字
-    U' ← U[|U| - 20 : |U|]
-    return (U', M')
+```text
+.
+├─ src/
+│  ├─ App.vue             应用根组件与底部导航
+│  ├─ main.ts             应用启动、数据初始化和调度器启动
+│  ├─ router.ts           聊天、日记、记忆、设置等页面路由
+│  ├─ components/         消息气泡、头像和导航栏组件
+│  ├─ core/
+│  │  ├─ llm.ts           OpenAI兼容接口、流式响应和模型列表
+│  │  ├─ memory.ts        短期记录与长期记忆压缩
+│  │  ├─ store.ts         localStorage 持久化与备份恢复
+│  │  ├─ persona.ts       人格提示词与回复清洗
+│  │  ├─ radar.ts         无聊雷达状态机
+│  │  ├─ scheduler.ts     定时任务调度与应用状态监听
+│  │  ├─ diary.ts         日记生成
+│  │  ├─ greet.ts         定时问候
+│  │  └─ notify.ts        原生和浏览器通知
+│  ├─ pages/              聊天、日记、记忆、资料和设置页面
+│  └─ styles/             全局主题与界面样式
+├─ public/
+│  ├─ bg/                 内置背景
+│  ├─ seed/               首次启动 seed 数据
+│  ├─ stickers/           聊天贴纸素材
+│  └─ whale/              鲸鱼形象素材
+├─ tools/
+│  ├─ make-seed.mjs       从旧机器人目录生成 seed.json
+│  ├─ make-stickers.mjs   贴纸资源生成工具
+│  └─ serve-apk.mjs       局域网分发 APK
+├─ download/              已构建 APK 文件
+├─ capacitor.config.ts    Capacitor Android 配置
+├─ package.json           项目脚本与依赖
+└─ README.md
 ```
 
-压缩在后台异步执行，不阻塞当前回复；失败时保留原状态，下次触发时重试。
+## 🚀 快速开始
 
-### 4.3 输出清洗
+### 环境要求
 
-模型输出在落库与渲染前经过三道处理：
+- Node.js ≥ 18
+- npm ≥ 9
+- 构建 Android 包：
+  - JDK 17
+  - Android SDK
+  - Android `compileSdk 34`
 
-1. **标记解析**：抽取 `[[贴纸:标签]]` 并映射为内置素材；
-2. **称谓归一**：将旧称谓替换为当前配置的称谓；
-3. **动作剥离**：删除括号内的神态与动作描写，保留括号内的实质性补充（如时间、地点）。
-
-第三项依据一个动作词表判定，例如"歪头""叹气""搂""尾巴"等；仅当括号内容命中词表时才删除，从而在抑制小说腔的同时不误伤正常用法。
-
-### 4.4 持久化
-
-全部状态保存为单一 JSON 文档，键为 `jingjing-house.data.v1`。写入采用 400 ms 防抖，读取时以默认值深合并，保证旧版本数据在新增字段后仍可加载。用户上传的图片在写入前经 Canvas 压缩（头像 320 px、背景 1440 px），以控制存储占用。数据可整体导出为 JSON，用于迁移或备份。
-
-### 4.5 跨平台构建
-
-前端由 Vite 构建为静态资源，Capacitor 将其复制进 Android 工程。原生侧仅承担容器、通知与 HTTP 桥三项职责，不含业务逻辑。通知使用 Local Notifications 插件，在 Android 13 及以上需申请 `POST_NOTIFICATIONS` 运行时权限。
-
----
-
-## 5 使用与复现
-
-### 5.1 环境
-
-Node.js ≥ 18，npm ≥ 9；构建 Android 安装包另需 JDK 17 与 Android SDK（compileSdk 34）。
-
-### 5.2 运行
+### 浏览器运行
 
 ```bash
 npm install
-npm run dev          # 浏览器，默认 http://127.0.0.1:5273/
+npm run dev
 ```
 
-首次启动读取 `public/seed/seed.json`；若不存在则回退至 `public/seed/seed.example.json`（脱敏示例）。模型配置位于「小屋 → 接口」：
+默认开发地址：
 
-| 配置项 | 示例值 | 说明 |
-| --- | --- | --- |
-| Base URL | `https://api.deepseek.com` | 自动补全 `/v1` |
-| API Key | `sk-...` | 仅存本地 |
-| 模型 | `deepseek-chat` | 推理模型可用 `deepseek-reasoner` |
+```text
+http://127.0.0.1:5273/
+```
 
-配置完成后点击「测试连接」，返回内容即表示链路可用。
+首次启动时，应用会尝试读取：
 
-### 5.3 数据迁移
+```text
+public/seed/seed.json
+```
 
-从旧机器人目录导入人格、记忆与日记：
+如果该文件不存在，则读取脱敏示例：
+
+```text
+public/seed/seed.example.json
+```
+
+启动后进入「小屋 → 接口」，填写：
+
+| 配置项 | 示例 |
+| :--- | :--- |
+| Base URL | `https://api.deepseek.com` |
+| API Key | `sk-...` |
+| 模型 | `deepseek-chat` |
+
+填写时需注意：
+
+- Base URL 只填写域名时会自动补全 `/v1`；
+- API Key 仅保存在设备本地；
+- 浏览器模式可能受到接口 CORS 限制；
+- Android 模式通过 Capacitor Http 绕过浏览器跨域限制。
+
+### 类型检查与构建
+
+```bash
+npm run typecheck
+npm run build
+```
+
+普通预览：
+
+```bash
+npm run preview
+```
+
+构建产物位于：
+
+```text
+dist/
+```
+
+## 📦 构建 Android 安装包
+
+### 首次初始化
+
+```bash
+npm run build
+npm run android:add
+```
+
+如果已经存在或手动创建了 Android 工程：
+
+```bash
+npm run android:sync
+npm run android:open
+```
+
+或者直接执行 Capacitor 命令：
+
+```bash
+npx cap add android
+npx cap copy android
+```
+
+然后在 Android 工程中构建：
+
+```bash
+cd android
+./gradlew assembleRelease
+```
+
+Windows 下可以使用：
+
+```powershell
+cd android
+.\gradlew.bat assembleRelease
+```
+
+Release APK 默认位于：
+
+```text
+android/app/build/outputs/apk/release/app-release.apk
+```
+
+项目的 Capacitor 配置包括：
+
+- Android App ID：`com.jingjing.house`
+- 应用名：`鲸鲸的小屋`
+- 本地通知和应用图标配置
+- Capacitor 原生 HTTP 支持
+
+## 🧠 核心设计
+
+### 分层记忆
+
+短期记忆最多保存 120 条最近对话。聊天超过 40 条后，系统会在后台整理旧对话：
+
+- 保留最近 20 条原文；
+- 将更早的对话和已有摘要提交给模型；
+- 将新摘要限制在 900 字以内；
+- 摘要失败时保留原状态，并在下次触发时重试。
+
+摘要中优先保留人物、称谓、喜好、约定、重要经历和未完成事项。
+
+核心实现位于：
+
+```text
+src/core/memory.ts
+src/core/persona.ts
+```
+
+### 无聊雷达
+
+主动互动使用状态机管理：
+
+```text
+idle
+  -> pinged
+  -> pushed
+  -> silent
+```
+
+默认配置：
+
+| 参数 | 默认值 |
+| :--- | :--- |
+| 首次主动等待 | 30 分钟 |
+| 等待抖动 | 0–6 分钟 |
+| 首次追问间隔 | 30 分钟 |
+| 贴纸延迟 | 2 分钟 |
+| 每日主动上限 | 4 条 |
+| 活跃时段 | 09:00–23:00 |
+| 离线重置 | 6 小时 |
+
+核心实现位于：
+
+```text
+src/core/radar.ts
+src/core/scheduler.ts
+```
+
+### 模型接入
+
+模型层同时支持：
+
+- 浏览器端普通请求；
+- 浏览器端 SSE 流式响应；
+- Android 端 `CapacitorHttp`；
+- 推理模型的 `reasoning_content` 输出；
+- `GET /models` 模型列表；
+- DeepSeek 账户余额查询；
+- 自定义代理前缀；
+- API Key 和 Base URL 自动清洗。
+
+核心实现位于：
+
+```text
+src/core/llm.ts
+```
+
+### 本地持久化
+
+应用使用下面的存储键保存全部状态：
+
+```text
+jingjing-house.data.v1
+```
+
+数据保存采用防抖机制，并在页面隐藏、卸载和定时器触发时写入本地。
+
+支持：
+
+- 深度合并旧版本数据；
+- 导出完整备份；
+- 从备份恢复；
+- 导入 seed 数据；
+- 清空全部记忆。
+
+核心实现位于：
+
+```text
+src/core/store.ts
+```
+
+## 🔄 从旧机器人迁移
+
+如果已有旧版 QQ 机器人目录，可以执行：
 
 ```bash
 node tools/make-seed.mjs <机器人目录> <用户标识>
 ```
 
-脚本读取 `config.json`、`memory/private_<id>.json` 与相邻 `daybook/*.txt`，输出统一的 seed 文档。
-
-### 5.4 构建 Android 安装包
+例如：
 
 ```bash
-npm run build
-npx cap add android      # 首次
-npx cap copy android
-cd android
-JAVA_HOME=/path/to/jdk-17 ./gradlew assembleRelease
+node tools/make-seed.mjs D:/QQ-bot/qq-bot 123456789
 ```
 
-产物位于 `android/app/build/outputs/apk/release/app-release.apk`。工程置于非 ASCII 路径时需在 `android/gradle.properties` 中设置 `android.overridePathCheck=true`；网络环境存在证书拦截时，可附加 `-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT`。
+脚本会读取：
 
----
+```text
+<机器人目录>/config.json
+<机器人目录>/memory/private_<用户标识>.json
+<机器人目录>/../daybook/*.txt
+```
 
-## 6 讨论
+并生成：
 
-### 6.1 设计取舍
+```text
+public/seed/seed.json
+```
 
-**无服务端。** 省去部署与运维，数据不出设备，代价是无法跨设备同步，且模型凭据以明文存于本地。
+迁移脚本位于：
 
-**摘要式记忆。** 相比向量检索方案[2,3]，实现成本低、上下文预算稳定，但细节不可回溯，且摘要质量依赖模型能力。
+```text
+tools/make-seed.mjs
+```
 
-**状态机式主动交互。** 行为可预测、可测试、易约束，但不具备策略学习能力，无法根据用户反馈自适应调整节奏。
+## 📱 局域网分享 APK
 
-### 6.2 局限性
+构建 APK 后，可以放进项目的 `release/` 目录，然后运行：
 
-1. **后台执行受限。** 移动操作系统在应用被终止后不允许执行脚本，定时任务与主动交互仅在进程存活时有效；被终止期间只能依赖预先排定的固定通知。
-2. **单用户假设。** 系统面向个人使用设计，未实现多租户隔离与并发控制。
-3. **缺乏系统评估。** 本文未开展用户研究或对照实验，关于人格一致性与打扰边界的结论均为设计层面的定性判断，有待后续工作验证。
-4. **安全边界。** 模型凭据与全部对话数据以明文存储于本地，设备共享场景下存在泄露风险。
+```bash
+node tools/serve-apk.mjs
+```
 
-### 6.3 伦理考量
+指定端口：
 
-人格化陪伴系统可能诱发过度依赖。系统在设计中保留了"免打扰时段"与"每日主动上限"两项约束，其目的不仅是降低打扰，也是为交互强度设置上限。使用者也应意识到，系统输出由概率模型生成，不构成任何专业建议。
+```bash
+node tools/serve-apk.mjs 8899
+```
 
----
+也可以指定 APK 路径：
 
-## 7 结论
+```bash
+APK=/path/to/app.apk node tools/serve-apk.mjs
+```
 
-本文将依附于即时通讯平台的个人陪伴型对话系统重构为平台独立的客户端应用，给出了人格拼接、分层记忆、状态机式主动交互与跨平台构建的具体方案，并以开源实现验证了工程可行性。后续工作将围绕三方面展开：引入可检索的长期记忆以弥补摘要的有损性；以用户反馈驱动主动交互策略的自适应调整；以及在真实使用数据上开展系统评估。
+脚本启动后会在终端打印局域网地址，手机连接同一 WiFi 后即可下载。
 
----
+核心实现位于：
 
-## 参考文献
+```text
+tools/serve-apk.mjs
+```
 
-[1] Zhang S, Dinan E, Urbanek J, et al. Personalizing Dialogue Agents: I have a dog, do you have pets too?[C]//Proceedings of ACL 2018. 2018: 2204-2213.
+## 🔒 数据与安全说明
 
-[2] Packer C, Wooders S, Lin K, et al. MemGPT: Towards LLMs as Operating Systems[J]. arXiv preprint arXiv:2310.08560, 2023.
+这是一个纯客户端应用，因此：
 
-[3] Park J S, O'Brien J C, Cai C J, et al. Generative Agents: Interactive Simulacra of Human Behavior[C]//Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology (UIST). 2023.
+- 聊天记录保存在设备本地；
+- API Key 使用明文保存在 `localStorage`；
+- 模型请求直接发送到用户配置的接口；
+- 应用无法跨设备自动同步数据；
+- 同设备上的其他应用或脚本可能读取本地存储；
+- 应用被系统强制退出后，定时任务和主动互动可能无法继续运行；
+- 分享设备或安装不可信代码时存在数据泄露风险。
 
-[4] Capacitor Team. Capacitor: Cross-platform apps with web technology[EB/OL]. https://capacitorjs.com/docs, 2026.
+建议不要在共享设备上保存长期有效的 API Key。API Key 应使用相应平台提供的使用限额、域名限制和服务端代理能力进一步保护。
 
-[5] Vaswani A, Shazeer N, Parmar N, et al. Attention Is All You Need[C]//Advances in Neural Information Processing Systems (NeurIPS). 2017: 5998-6008.
+## ⚠️ 已知限制
 
-[6] OpenAI. API Reference: Chat Completions[EB/OL]. https://platform.openai.com/docs/api-reference/chat, 2026.
+1. 浏览器模式可能受到第三方接口 CORS 限制。
+2. 后台定时任务受移动操作系统保活机制限制。
+3. 当前数据采用本地存储，不支持多设备同步。
+4. 长期记忆压缩会丢失未保留的聊天细节。
+5. 无聊雷达采用固定状态机，不具备自适应策略学习能力。
+6. API Key 和聊天数据以明文形式保存在设备本地。
+7. 应用面向个人使用，没有多租户隔离能力。
+8. 长上下文、图片数据和大量对话可能受到浏览器存储配额限制。
 
----
+## 🗺️ 后续方向
 
-## 附录 A 主要参数
+- 增加跨设备端到端加密同步；
+- 增加更细粒度的 API Key 权限提示；
+- 支持更多本地存储后端；
+- 增加数据导入导出页面；
+- 增加记忆摘要质量评估；
+- 增加自动化测试；
+- 增加 PWA 安装与离线能力；
+- 增强 Android 后台任务保活与通知策略。
 
-| 参数 | 默认值 | 含义 |
-| --- | --- | --- |
-| 原文上限 | 120 条 | 短期记忆容量 |
-| 压缩触发 | 40 条 | 超过即触发摘要 |
-| 压缩保留 | 20 条 | 压缩后保留的最近原文 |
-| 摘要上限 | 900 字 | 长期记忆长度约束 |
-| 问候时段 | 08:00 / 12:00 / 19:30 | 可增删改 |
-| 日记时间 | 19:00 | 每日一篇 |
-| 雷达静默 | 30 min（+0~6 min 抖动） | 触发首次主动 |
-| 追问间隔 | 30 min | 首次主动后的等待 |
-| 贴纸延迟 | 2 min | 追问后的退让 |
-| 每日上限 | 4 条 | 主动消息条数 |
-| 活跃时段 | 09:00–23:00 | 时段外不动作 |
+## 📄 许可证
 
-## 许可
+本项目采用 [MIT License](LICENSE)。
 
-MIT License，见 [LICENSE](./LICENSE)。
+## 🤝 联系与反馈
+
+欢迎通过 GitHub Issues 提交：
+
+- Bug 反馈；
+- 新功能建议；
+- 模型接口兼容问题；
+- Android 打包问题；
+- 数据迁移或持久化问题。
