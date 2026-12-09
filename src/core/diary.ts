@@ -1,6 +1,6 @@
 import { db } from './store'
 import { chat } from './llm'
-import { buildSystemPrompt, cleanReply, splitMarkers } from './persona'
+import { buildSystemPrompt, cleanReply, splitMarkers, who } from './persona'
 import { addTurn, recentTurns, todayStats, todayKey } from './memory'
 import { notify } from './notify'
 import type { DiaryEntry } from './types'
@@ -10,19 +10,19 @@ function messagesBrief(limit = 24): string {
   const todays = db.memory.turns.filter((t) => todayKey(new Date(t.ts)) === k).slice(-limit)
   if (!todays.length) return '（今天还没聊过）'
   return todays
-    .map((t) => (t.role === 'user' ? '爸爸：' : '鲸鲸：') + String(t.content || (t.image ? '（图片）' : '')).replace(/\s+/g, ' ').slice(0, 50))
+    .map((t) => (t.role === 'user' ? who().call + '：' : who().self + '：') + String(t.content || (t.image ? '（图片）' : '')).replace(/\s+/g, ' ').slice(0, 50))
     .join('\n')
 }
 
 /** 模型没配好时的兜底日记，保证每天都有东西落下来 */
 function fallbackDiary(date: string, stats: ReturnType<typeof todayStats>): string {
   return [
-    `${date} 的鲸鲸日记`,
+    `${date} 的${who().self}日记`,
     '',
-    `今天和爸爸聊了 ${stats.userMessages} 句，鲸鲸回了 ${stats.botMessages} 句。`,
+    `今天和${who().call}聊了 ${stats.userMessages} 句，我回了 ${stats.botMessages} 句。`,
     stats.greetings ? `早晚安也照常说了 ${stats.greetings} 次。` : '',
     stats.radarPings ? `还因为想他，主动冒出 ${stats.radarPings} 次头。` : '',
-    '剩下的，鲸鲸都先记在尾巴尖上，等爸爸明天来了再慢慢讲。',
+    '剩下的，我都先记下来了，等明天再慢慢讲。',
   ]
     .filter(Boolean)
     .join('\n')
@@ -32,10 +32,10 @@ export async function generateDiary(options: { manual?: boolean; source?: 'auto'
   const date = todayKey()
   const stats = todayStats()
   const recent = recentTurns(12)
-  const memoryLine = db.memory.summary ? '\n\n【你和爸爸以前的记忆】\n' + db.memory.summary : ''
+  const memoryLine = db.memory.summary ? `\n\n【你和${who().call}以前的记忆】\n` + db.memory.summary : ''
   const recentLine = recent.length
     ? '\n\n【最近的对话】\n' +
-      recent.map((t) => (t.role === 'user' ? '爸爸：' : '鲸鲸：') + String(t.content || '').slice(0, 60)).join('\n')
+      recent.map((t) => (t.role === 'user' ? who().call + '：' : who().self + '：') + String(t.content || '').slice(0, 60)).join('\n')
     : ''
 
   let content = ''
@@ -53,12 +53,12 @@ export async function generateDiary(options: { manual?: boolean; source?: 'auto'
             role: 'user',
             content: [
               `今天是 ${date}，现在写今天的日记。`,
-              `今天的数字：爸爸说了 ${stats.userMessages} 句，你回了 ${stats.botMessages} 句，你主动找爸爸 ${stats.radarPings} 次，说了 ${stats.greetings} 次早晚安。`,
+              `今天的数字：${who().call}说了 ${stats.userMessages} 句，你回了 ${stats.botMessages} 句，你主动找对方 ${stats.radarPings} 次，说了 ${stats.greetings} 次早晚安。`,
               '要求：',
               '1) 150~260 字，第一人称，口语，短句，带一点小傲娇；',
-              '2) 写今天真实发生的小事、心情、吃到的东西、尾巴、爸爸说过的话，别编大事件；',
+              '2) 写今天真实发生的小事、心情、吃过的东西、对方说过的话，别编大事件；',
               '3) 不要括号动作、不要颜文字、不要标题、不要分点，不要提 AI、程序、定时、日记模板；',
-              '4) 如果今天没什么可写的，就写"今天安安静静的"和等爸爸的心情，别硬凑。',
+              '4) 如果今天没什么可写的，就写"今天安安静静的"和等对方的心情，别硬凑。',
               memoryLine,
               recentLine,
               '\n【今天聊天摘录】\n' + messagesBrief(),
@@ -115,7 +115,7 @@ export async function checkDiary(now: Date = new Date()): Promise<boolean> {
   db.diaryLastDate = date
   const entry = await generateDiary({ source: 'auto' })
   if (db.diary.notify) {
-    await notify('鲸鲸写完今天的日记了', entry.content.slice(0, 60) + '…')
+    await notify(who().self + '写完今天的日记了', entry.content.slice(0, 60) + '…')
   }
   return true
 }
@@ -127,11 +127,11 @@ export function deleteDiary(date: string) {
 
 export function diaryToText(d: DiaryEntry): string {
   return [
-    `【鲸鲸的日记】${d.date}`,
+    `【${who().self}的日记】${d.date}`,
     '',
     d.content,
     '',
     '— — —',
-    `今天：爸爸 ${d.stats.userMessages} 句 / 鲸鲸 ${d.stats.botMessages} 句 / 主动 ${d.stats.radarPings} 次 / 问候 ${d.stats.greetings} 次`,
+    `今天：${who().call} ${d.stats.userMessages} 句 / ${who().self} ${d.stats.botMessages} 句 / 主动 ${d.stats.radarPings} 次 / 问候 ${d.stats.greetings} 次`,
   ].join('\n')
 }

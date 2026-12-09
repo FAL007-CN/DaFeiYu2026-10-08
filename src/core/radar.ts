@@ -1,6 +1,6 @@
 import { db } from './store'
 import { chat } from './llm'
-import { buildSystemPrompt, cleanReply, splitMarkers, STICKERS } from './persona'
+import { buildSystemPrompt, cleanReply, splitMarkers, STICKERS, who } from './persona'
 import { addTurn, todayKey } from './memory'
 import { notify } from './notify'
 import type { RadarPhase } from './types'
@@ -87,26 +87,28 @@ async function makeRadarText(stage: 1 | 2, idleMinutes: number): Promise<string>
 
 async function doPoke() {
   db.radarState.pokesToday = (db.radarState.pokesToday || 0) + 1
-  await notify('鲸鲸戳了戳你', '喂，在忙呀？尾巴都等你等到打结了。')
+  const self = who().self
+  await notify(`${self}戳了戳你`, '喂，在忙呀？尾巴都等你等到打结了。')
 }
 
 async function doPing(stage: 1 | 2): Promise<string> {
   const idleMinutes = Math.round((Date.now() - db.radarState.lastUserAt) / MIN)
+  const self = who().self
   let text = await makeRadarText(stage, idleMinutes)
   if (!text) {
     text =
       stage === 1
         ? Math.random() < 0.5
-          ? '……忙完了吗？鲸鲸的尾巴都快坐麻了。'
-          : '喂，在忙呀？鲸鲸这边好安静。'
-        : '……还没回呀。算了，鲸鲸自己找点事做。'
+          ? `……忙完了吗？${self}的尾巴都快坐麻了。`
+          : `喂，在忙呀？${self}这边好安静。`
+        : `……还没回呀。算了，${self}自己找点事做。`
   }
   addTurn({ role: 'assistant', content: text, kind: 'radar', ts: Date.now() })
   db.radarState.phase = stage === 1 ? 'pinged' : 'pushed'
   db.radarState.phaseAt = Date.now()
   db.radarState.lastSentAt = Date.now()
   db.radarState.pingsToday += 1
-  await notify('鲸鲸来找你了', text)
+  await notify(`${self}来找你了`, text)
   return text
 }
 
@@ -117,7 +119,7 @@ async function doSticker(): Promise<boolean> {
   db.radarState.phaseAt = Date.now()
   db.radarState.stickersToday += 1
   if (!db.radar.silentAfterSticker) planIdle(Date.now())
-  await notify('鲸鲸发来一张贴纸', s.label)
+  await notify(`${who().self}发来一张贴纸`, s.label)
   return true
 }
 

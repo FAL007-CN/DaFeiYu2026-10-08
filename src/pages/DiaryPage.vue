@@ -49,7 +49,7 @@ function exportAll() {
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `鲸鲸的日记-${today.value}.txt`
+  a.download = `${db.persona.selfCall || '日记'}-${today.value}.txt`
   a.click()
   URL.revokeObjectURL(a.href)
 }
@@ -64,7 +64,7 @@ function removeOne(date: string) {
   <div class="page">
     <div class="page-head">
       <div>
-        <div class="page-title">鲸鲸的日记</div>
+        <div class="page-title">{{ db.persona.selfCall }}的日记</div>
         <div class="page-sub">每天 {{ db.diary.time }} 自己写一篇 · 也可以喊她现写</div>
       </div>
       <button class="btn sm primary" :disabled="busy" @click="writeNow">
@@ -102,7 +102,7 @@ function removeOne(date: string) {
           <div>
             <div class="item-date">{{ d.date }}</div>
             <div class="item-sub">
-              爸爸 {{ d.stats.userMessages }} 句 · 鲸鲸 {{ d.stats.botMessages }} 句
+              {{ db.persona.ownerCall }} {{ d.stats.userMessages }} 句 · {{ db.persona.selfCall }} {{ d.stats.botMessages }} 句
               <span v-if="d.stats.radarPings"> · 主动 {{ d.stats.radarPings }} 次</span>
             </div>
           </div>

@@ -112,9 +112,9 @@ async function checkBalance() {
 }
 
 function resetPrompt() {
-  if (!confirm('把人设恢复成从 QQ 机器人搬来的原版？')) return
+  if (!confirm('把人设恢复成内置版本？你现在的修改会被覆盖。')) return
   db.persona.systemPrompt = DEFAULT_SYSTEM_PROMPT
-  showToast('人设恢复了')
+  showToast('人设已恢复')
 }
 
 async function testGreet(type: string) {
@@ -400,7 +400,7 @@ async function pasteKey() {
       <div class="card">
         <div class="row-between">
           <label class="faint">人设（system prompt）</label>
-          <button class="btn sm ghost" @click="resetPrompt">恢复原版</button>
+          <button class="btn sm ghost" @click="resetPrompt">恢复默认</button>
         </div>
         <textarea v-model="db.persona.systemPrompt" class="textarea" rows="12" style="margin-top: 8px"></textarea>
         <div class="faint" style="margin-top: 8px">

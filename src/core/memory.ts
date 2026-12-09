@@ -1,6 +1,6 @@
 import { db } from './store'
 import { chat, type ChatMsg } from './llm'
-import { buildSystemPrompt, statusNote } from './persona'
+import { buildSystemPrompt, statusNote, who } from './persona'
 import type { ChatTurn, DiaryStats } from './types'
 
 const MAX_TURNS = 120
@@ -78,14 +78,14 @@ export async function maybeSummarize(): Promise<void> {
   summarizing = true
   try {
     const transcript = older
-      .map((t) => (t.role === 'user' ? '爸爸：' : '小鲸：') + String(t.content || (t.image ? '（图片）' : '')))
+      .map((t) => (t.role === 'user' ? who().call + '：' : who().self + '：') + String(t.content || (t.image ? '（图片）' : '')))
       .join('\n')
 
     const userPrompt = [
       '你是小鲸的「记忆整理员」。请把下面的旧聊天记录整理成一段长期记忆，供小鲸以后聊天时参考。',
       '要求：',
       `1) 用中文、第一人称（小鲸的口吻），不超过 ${MAX_SUMMARY_CHARS} 字；只输出记忆正文，不要标题、不要解释；`,
-      '2) 保留有用的信息：爸爸的名字/称呼、身份、喜好和讨厌的东西、重要经历、约定和计划、正在做的事、情绪状态、需要记住的细节；',
+      '2) 保留有用的信息：对方的名字/称呼、身份、喜好和讨厌的东西、重要经历、约定和计划、正在做的事、情绪状态、需要记住的细节；',
       '3) 丢掉寒暄、重复套话和无意义的表情；',
       '4) 如果已有旧记忆，把新内容合并进去：旧的关键信息别丢，冲突时以新的为准。',
       db.memory.summary ? `\n【已有记忆】\n${db.memory.summary}` : '',
@@ -156,7 +156,7 @@ export function memoryReply(): string {
     lines.push(
       '【最近】\n' +
         turns
-          .map((t) => (t.role === 'user' ? '爸爸：' : '鲸鲸：') + String(t.content).replace(/\s+/g, ' ').slice(0, 60))
+          .map((t) => (t.role === 'user' ? who().call + '：' : who().self + '：') + String(t.content).replace(/\s+/g, ' ').slice(0, 60))
           .join('\n'),
     )
   }

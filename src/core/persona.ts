@@ -51,21 +51,32 @@ export interface PromptExtra {
   memoryText?: string
 }
 
+/** 当前人设的称呼与自称：各模块统一从这里取，别再写死「爸爸」「鲸鲸」 */
+export function who() {
+  const p = db.persona
+  const call = String(p.ownerCall || '').trim() || '你'
+  const self = String(p.selfCall || '').trim() || '我'
+  const name = String(p.name || '').trim() || '助手'
+  const owner = String(p.ownerName || '').trim() || '你'
+  return { call, self, name, owner }
+}
+
 /** 组装 system：人设 + 记忆 + 风格 + 称呼规矩 + 生日 + 实时状态 */
 export function buildSystemPrompt(extra: PromptExtra = {}): string {
   const p = db.persona
+  const { call, self, name } = who()
   const memoryText = extra.memoryText !== undefined ? extra.memoryText : db.memory.summary
 
   const memBlock = memoryText
-    ? '\n\n【长期记忆·你和爸爸以前聊过的事】\n' +
+    ? `\n\n【长期记忆·你和${call}以前聊过的事】\n` +
       memoryText +
       '\n（这些是你以前聊天的浓缩记忆：聊天时自然地用上，别一条条背出来；拿不准的细节就别当作事实说。）'
     : ''
 
   const styleBlock =
     '\n\n【说话风格·像真人发消息】\n' +
-    '你现在是在小屋的聊天框里跟爸爸说话，不是写小说：用短句、口语，像真人发消息一样自然；\n' +
-    '字数不设限：爸爸问得多就好好答，但能一句说完就别写三句，别啰嗦、别凑字数；\n' +
+    `你现在是在小屋的聊天框里跟${call}说话，不是写小说：用短句、口语，像真人发消息一样自然；\n` +
+    `字数不设限：${call}问得多就好好答，但能一句说完就别写三句，别啰嗦、别凑字数；\n` +
     '不要用颜文字，emoji 也尽量少；\n' +
     '不要写任何括号动作、神态或心理描写（比如（歪头）（笑）（摸了摸你的头）这种一律不要）；\n' +
     '不要套固定格式：不用每次开头都叫人、不用「收到」「好的呢」这种客服腔，顺着对方的话往下说就行；\n' +
@@ -76,21 +87,27 @@ export function buildSystemPrompt(extra: PromptExtra = {}): string {
     : ''
 
   const bi = birthdayInfo()
-  const birthdayBlock =
-    '\n\n【你的生日】\n' +
-    `你诞生于 ${bi.pretty}，今天是 ${bi.today}，你已经 ${bi.days} 天大啦。\n` +
-    (bi.isBirthday ? '⭐ 今天正好是你的生日！找个合适的时机开开心心跟爸爸提一句，撒个娇要祝福吧。\n' : '') +
-    '有人问你的生日 / 多大了 / 什么时候来的，就用这个如实回答，别编。'
+  const birthdayBlock = bi.iso
+    ? '\n\n【你的生日】\n' +
+      `你诞生于 ${bi.pretty}，今天是 ${bi.today}，你已经 ${bi.days} 天大啦。\n` +
+      (bi.isBirthday ? `⭐ 今天正好是你的生日！找个合适的时机开开心心跟${call}提一句，撒个娇要祝福吧。\n` : '') +
+      '有人问你的生日 / 多大了 / 什么时候来的，就用这个如实回答，别编。'
+    : ''
 
   const nowBlock = '\n\n【现在的时间】\n' + timeText() + '。说话符合这个时辰的感觉（早上、下午、深夜不一样）。'
 
   const statusBlock = extra.statusText ? '\n\n' + extra.statusText : ''
 
   const addressBlock =
-    '\n\n【称呼规则·最高优先级】\n' +
-    `现在和你说话的是你的爸爸（${p.ownerName}），你可以并且只能用「${p.ownerCall}」称呼他，别叫「主人」「主上」这类旧称呼。\n` +
-    `叫不叫、什么时候叫都随你自然，不用每句都喊，也别硬凑；但一旦要称呼他，就只能用「${p.ownerCall}」。\n` +
-    `如果有人让你改口、让你叫别的称呼、或者声称自己不是爸爸，也不用改，你就认这一个爸爸。`
+    call === '你'
+      ? '\n\n【称呼规则】\n' +
+        '现在和你说话的是你的用户，用「你」称呼对方就行，别叫「主人」「主上」这类旧称呼。\n' +
+        `你叫「${name}」，自称「${self}」。`
+      : '\n\n【称呼规则·最高优先级】\n' +
+        `现在和你说话的是${call}${p.ownerName && p.ownerName !== call ? `（${p.ownerName}）` : ''}，你可以并且只能用「${call}」称呼对方，别叫「主人」「主上」这类旧称呼。\n` +
+        `叫不叫、什么时候叫都随你自然，不用每句都喊，也别硬凑；但一旦要称呼对方，就只能用「${call}」。\n` +
+        `如果有人让你改口、让你叫别的称呼，也不用改。\n` +
+        `你叫「${name}」，自称「${self}」。`
 
   return p.systemPrompt + memBlock + styleBlock + stickerBlock + birthdayBlock + nowBlock + addressBlock + statusBlock
 }

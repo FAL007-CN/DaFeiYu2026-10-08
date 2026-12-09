@@ -53,6 +53,7 @@ const bgStyle = computed(() => {
 })
 const keyState = computed(() => { const raw = db.api.apiKey; if (!raw || !raw.trim()) return 'empty'; return normalizeKey(raw) ? 'ok' : 'bad' })
 const hasKey = computed(() => keyState.value === 'ok')
+const hasPersona = computed(() => !!String(db.persona.systemPrompt || '').trim())
 const greetingHint = computed(() => {
   const h = new Date().getHours()
   if (h < 6) return '夜深了'
@@ -378,10 +379,14 @@ onUnmounted(() => {
         {{ keyState === 'bad' ? 'Key 里好像只有空格或符号，点这里重新填一下。' : '还没填 API Key，点这里去小屋配置，填完就能聊了。' }}
       </div>
 
+      <div v-else-if="!hasPersona" class="key-tip soft" @click="router.push('/settings')">
+        还没写人设呢。点这里去小屋写一段，她才会有自己的性格和说话方式。
+      </div>
+
       <div v-if="!turns.length && !sending" class="welcome">
         <WhaleAvatar :size="76" ring />
-        <h2>{{ greetingHint }}，{{ db.persona.ownerName }}</h2>
-        <p class="muted">鲸鲸在小屋里等你，说句话吧。</p>
+        <h2>{{ greetingHint }}<template v-if="db.persona.ownerName">，{{ db.persona.ownerName }}</template></h2>
+        <p class="muted">{{ db.persona.selfCall }}在小屋里等你，说句话吧。</p>
         <div class="welcome-actions">
           <button class="btn sm primary" @click="quick('在吗')">在吗</button>
           <button class="btn sm" @click="quick('今天过得怎么样')">今天怎么样</button>
@@ -658,6 +663,12 @@ onUnmounted(() => {
   gap: 8px;
   justify-content: center;
   margin-top: 8px;
+}
+
+.key-tip.soft {
+  color: #c7f0dd;
+  background: rgba(111, 227, 182, 0.1);
+  border-color: rgba(111, 227, 182, 0.26);
 }
 
 .key-tip {
